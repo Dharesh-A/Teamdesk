@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { Issue } from "@/src/lib/types";
@@ -28,7 +28,7 @@ const STATUS_LABELS: Record<Issue["status"], string> = {
   done: "Done",
 };
 
-export default function IssueDetailPage() {
+function IssueDetailContent() {
   const params = useParams<{ id: string }>();
   const issueId = params.id;
 
@@ -292,5 +292,19 @@ export default function IssueDetailPage() {
         )}
       </div>
     </main>
+  );
+}
+
+export default function IssueDetailPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen bg-zinc-50 p-6 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">Loading...</p>
+        </main>
+      }
+    >
+      <IssueDetailContent />
+    </Suspense>
   );
 }
