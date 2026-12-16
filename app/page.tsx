@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import type { Issue, IssueStatus } from "@/src/lib/types";
 
 const COLUMNS: { status: IssueStatus; title: string }[] = [
@@ -135,16 +136,17 @@ export default function Home() {
                     <p className="text-xs text-zinc-500 dark:text-zinc-400">No issues</p>
                   ) : (
                     columnIssues.map((issue) => (
-                      <article
+                      <Link
                         key={issue.id}
-                        className="rounded-md border border-zinc-200 bg-white p-3 shadow-xs dark:border-zinc-700 dark:bg-zinc-800"
+                        href={`/issues/${issue.id}`}
+                        className="block rounded-md border border-zinc-200 bg-white p-3 shadow-xs transition-colors hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-800 dark:hover:border-zinc-500"
                       >
                         <h3 className="text-sm font-medium">{issue.title}</h3>
                         <div className="mt-2 flex items-center justify-between text-xs text-zinc-600 dark:text-zinc-400">
                           <span className="capitalize">Priority: {issue.priority}</span>
                           <span>{issue.assignee?.name ?? "Unassigned"}</span>
                         </div>
-                      </article>
+                      </Link>
                     ))
                   )}
                 </div>
