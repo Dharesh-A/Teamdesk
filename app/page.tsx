@@ -12,21 +12,45 @@ const COLUMNS: { status: IssueStatus; title: string }[] = [
 
 export default function Home() {
   const [issues, setIssues] = useState<Issue[]>([]);
+  const [assigneeOptions, setAssigneeOptions] = useState<{ id: number; name: string }[]>([]);
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [assigneeFilter, setAssigneeFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => window.clearTimeout(timeout);
+  }, [search]);
 
   useEffect(() => {
     let active = true;
 
     async function loadIssues() {
+      const params = new URLSearchParams();
+      if (statusFilter) params.set("status", statusFilter);
+      if (assigneeFilter) params.set("assigneeId", assigneeFilter);
+      if (debouncedSearch) params.set("q", debouncedSearch);
+      const query = params.toString();
+
       try {
-        const res = await fetch("/api/issues");
+        setError(null);
+        const res = await fetch(`/api/issues${query ? `?${query}` : ""}`);
         if (!res.ok) {
           throw new Error(`Failed to fetch issues (${res.status})`);
         }
         const data: Issue[] = await res.json();
         if (active) {
           setIssues(data);
+          setAssigneeOptions((current) => {
+            const options = new Map(current.map((assignee) => [assignee.id, assignee]));
+            for (const issue of data) {
+              if (issue.assignee) options.set(issue.assignee.id, issue.assignee);
+            }
+            return Array.from(options.values()).sort((a, b) => a.name.localeCompare(b.name));
+          });
         }
       } catch (err) {
         if (active) {
@@ -44,13 +68,46 @@ export default function Home() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [statusFilter, assigneeFilter, debouncedSearch]);
 
   return (
     <main className="min-h-screen bg-zinc-50 p-6 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       <header className="mb-6">
         <h1 className="text-2xl font-semibold">TeamDesk Board</h1>
       </header>
+
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row">
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search title or description"
+          aria-label="Search issues by title or description"
+          className="min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+        />
+        <select
+          value={statusFilter}
+          onChange={(event) => setStatusFilter(event.target.value)}
+          aria-label="Filter issues by status"
+          className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+        >
+          <option value="">All statuses</option>
+          {COLUMNS.map((column) => (
+            <option key={column.status} value={column.status}>{column.title}</option>
+          ))}
+        </select>
+        <select
+          value={assigneeFilter}
+          onChange={(event) => setAssigneeFilter(event.target.value)}
+          aria-label="Filter issues by assignee"
+          className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+        >
+          <option value="">All assignees</option>
+          {assigneeOptions.map((assignee) => (
+            <option key={assignee.id} value={assignee.id}>{assignee.name}</option>
+          ))}
+        </select>
+      </div>
 
       {loading && <p className="text-sm text-zinc-600 dark:text-zinc-400">Loading issues...</p>}
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}

@@ -1,10 +1,46 @@
 import { NextResponse } from "next/server";
 import { db } from "@/src/lib/db";
 import { issues, users } from "@/src/lib/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, ilike, or } from "drizzle-orm";
 
-export async function GET() {
+export async function GET(request: Request) {
+    const searchParams = new URL(request.url).searchParams;
+    const status = searchParams.get("status");
+    const assigneeIdParam = searchParams.get("assigneeId");
+    const query = searchParams.get("q");
+
+    const validStatuses = ["todo", "in_progress", "in_review", "done"] as const;
+    if (status !== null && !validStatuses.includes(status as (typeof validStatuses)[number])) {
+        return NextResponse.json(
+            { error: "status must be one of: todo, in_progress, in_review, done" },
+            { status: 400 }
+        );
+    }
+
+    let assigneeId: number | undefined;
+    if (assigneeIdParam !== null) {
+        assigneeId = Number(assigneeIdParam);
+        if (assigneeIdParam.trim() === "" || !Number.isSafeInteger(assigneeId)) {
+            return NextResponse.json(
+                { error: "assigneeId must be an integer" },
+                { status: 400 }
+            );
+        }
+    }
+
     try {
+        const conditions = [];
+        if (status !== null) {
+            conditions.push(eq(issues.status, status as (typeof validStatuses)[number]));
+        }
+        if (assigneeId !== undefined) {
+            conditions.push(eq(issues.assigneeId, assigneeId));
+        }
+        if (query !== null) {
+            const pattern = `%${query}%`;
+            conditions.push(or(ilike(issues.title, pattern), ilike(issues.description, pattern))!);
+        }
+
         const allIssues = await db
             .select({
                 id: issues.id,
@@ -20,7 +56,8 @@ export async function GET() {
                 },
             })
             .from(issues)
-            .leftJoin(users, eq(issues.assigneeId, users.id));
+            .leftJoin(users, eq(issues.assigneeId, users.id))
+            .where(and(...conditions));
 
         return NextResponse.json(allIssues);
     } catch (error) {
